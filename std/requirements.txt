@@ -1,0 +1,11 @@
+# Dia2 STD - direct sahaja. Transitive biar pip decide.
+--extra-index-url https://download.pytorch.org/whl/cu134
+torch==2.15.0+cu134
+transformers==5.12.1
+safetensors==0.5.3
+huggingface-hub==1.33.0
+sphn==0.2.1
+soundfile==0.14.0
+fastapi==0.165.0
+uvicorn==0.54.0
+numpy==2.5.5

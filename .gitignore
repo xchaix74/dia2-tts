@@ -10,3 +10,38 @@ __pycache__
 *.mp3
 weights/
 *.egg-info/
+
+# Dia2 STD - 09/12/2026
+backups/
+test/kpm*
+test/*smoke*
+test/*test*
+*.bak*
+*.bak-*
+*.lock
+*.lock.bak*
+std/.cg-local-pool/
+std/__pycache__/
+__pycache__/
+*.pyc
+.cg-token
+.env
+.health
+db/
+logs/
+docs/NOTA-*
+docs/CG-*
+docs/STD-*
+docs/CASE-*
+docs/PLAN-*
+docs/RFC-*
+docs/HANDOVER-*
+# Benarkan prefix wav untuk build, walaupun *.wav di-ignore di atas
+!test/example_prefix1.wav
+!test/example_prefix2.wav
+
+# Benarkan NOTA dan CHANGELOG dia2 final, walaupun docs/NOTA-* di-ignore di atas
+!docs/NOTA-dia2.md
+!docs/CHANGELOG-dia2.md
+# Jangan upload nota lama dalam std/docs
+std/docs/
