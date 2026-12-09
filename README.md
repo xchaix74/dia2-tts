@@ -1,106 +1,80 @@
-![Banner](banner.gif)
+# dia2-tts - STD
 
-<div align="center">
-  <a href="https://huggingface.co/nari-labs/Dia2-2B"><img src="https://img.shields.io/badge/HF%20Repo-Dia2--2B-orange?style=for-the-badge"></a>
-  <a href="https://discord.gg/bJq6vjRRKv"><img src="https://img.shields.io/badge/Discord-Join%20Chat-7289DA?logo=discord&style=for-the-badge"></a>
-  <a href="https://github.com/nari-labs/dia2/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg?style=for-the-badge"></a>
-</div>
+Dia2 STD running on node1. Streaming dialogue TTS, English only, 2 speakers, up to 2 minutes.
 
+Owner code 100 percent original, no features added, no features removed. Build ONLY via std/scripts/dev.sh install.
 
-**Dia2** is a **streaming dialogue TTS model** created by Nari Labs.
+## Identity
 
-The model does not need the entire text to produce the audio, and can start generating as the first few words are given as input. You can condition the output on audio, enabling natural conversations in realtime.
+- Project: /opt/03-ai-heavy/dia2
+- STD: /opt/03-ai-heavy/dia2/std
+- Image: xchaix74/dia2-tts:std
+- Container / service / router: dia2-tts-std
+- Route: /tts/dia2-tts-std
+- Port: 9102
+- Codename: dia2
+- Model: nari-labs/Dia2-1B
+- Owner repo: nari-labs/dia2
+- Owner license: Apache-2.0
 
-We provide model checkpoints (1B, 2B) and inference code to accelerate research. The model only supports up to 2 minutes of generation in English.
+## Hardware
 
-⚠️ Quality and voices vary per generation, as the model is not fine-tuned on a specific voice. Use with prefix or fine-tune in order to obtain stable output.
+- Host: node1
+- GPU: RTX 5060 Ti 16GB, Blackwell, sm_120
+- CUDA host / driver: 13.5
+- CUDA container: 13.5
+- Python: 3.14
+- Torch: 2.15.0+cu134
+- Base: cudnn-devel, CUDA 13.5, plus ffmpeg
 
-Try it now on Hugging Face [Spaces](https://huggingface.co/spaces/nari-labs/Dia2-2B)
+## What is Dia2
 
-## Upcoming
+- Dia2 is a streaming dialogue TTS model from Nari Labs, released Nov 2025, in two sizes Dia2-1B and Dia2-2B.
+- This STD uses Dia2-1B only.
+- Architecture: PyTorch, Kyutai Mimi audio codec, parallel decoding inspired by SoundStorm.
+- Parameters about 1.1B, model.safetensors 2.15 GB bf16, RAM 4 GB to 6 GB.
+- Generation is streaming, can start after the first few words arrive.
 
-- Bonsai (JAX) implementation
-- Dia2 TTS Server: Real streaming support
-- Sori: Dia2-powered speech-to-speech engine written in Rust
+## Language, Voice, Output
 
-## Quickstart
+- Language: en only. Model only supports up to 2 minutes of generation in English.
+- Voice: no named voices, only 2 speakers S1 and S2 in square brackets, in code \x5bS1\x5d and \x5bS2\x5d.
+- Voice comes from prefix audio files, not from names. Prefix: test/example_prefix1.wav for S1, test/example_prefix2.wav for S2.
+- Output: WAV only, PCM_16, 24000 Hz, mono. No MP3 in server.
+- Non-speech sounds: laugh, cough, sigh, gasp, via tokens such as (laughs), (applause).
 
-> **Requirement** — install [uv](https://docs.astral.sh/uv/) and use CUDA 12.8+
-> drivers. All commands below run through `uv run …` as a rule.
+## API
 
-1. **Install dependencies (one-time):**
-   ```bash
-   uv sync
-   ```
-2. **Prepare a script:** edit `input.txt` using `[S1]` / `[S2]` speaker tags.
-3. **Generate audio:**
-   ```bash
-   uv run -m dia2.cli \
-     --hf nari-labs/Dia2-2B \
-     --input input.txt \
-     --cfg 6.0 --temperature 0.8 \
-     --cuda-graph --verbose \
-     output.wav
-   ```
-   The first run downloads weights/tokenizer/Mimi. The CLI auto-selects CUDA when available (otherwise CPU) and defaults to bfloat16 precision—override with `--device` / `--dtype` if needed.
-4. **Conditional Generation (recommended for stable use):**
-   ```bash
-   uv run -m dia2.cli \
-     --hf nari-labs/Dia2-2B \
-     --input input.txt \
-     --prefix-speaker-1 example_prefix1.wav \
-     --prefix-speaker-2 example_prefix2.wav \
-     --cuda-graph --verbose \
-     output_conditioned.wav
-   ```
-   Condition the generation on previous conversational context in order to generate natural output for your speech-to-speech system. For example, place the voice of your assistant as prefix speaker 1, place user's audio input as prefix speaker 2, and generate the response to user's input.
+- Health: GET /health returns ok
+- About: GET /about reports model, language, voice
+- Speech: POST /v1/audio/speech, JSON text input
+- Input must start with a speaker tag. Server wraps single-speaker input as S1 in square brackets automatically.
+- Max generation about 2 minutes, owner limit max_context_steps 1500. Split long text into chunks under 2 minutes.
 
-   Whisper is used to transcribe each prefix file, which takes additional time. We include example prefix files as `example_prefix1.wav` and `example_prefix2.wav` (both files are output created by the model).
-6. **Gradio for Easy Usage**
-   ```bash
-   uv run gradio_app.py
-   ```
+## Build
 
-### Programmatic Usage
-```python
-from dia2 import Dia2, GenerationConfig, SamplingConfig
+- Build ONLY: std/scripts/dev.sh install from project root.
+- No manual docker build, no direct python server.py for production.
+- requirements.txt direct / major only, 11 lines, torch 2.15.0+cu134, pip decides transitive, no lock file.
+- Dockerfile template CG 3.1.0, minimal adapt only, base cudnn-devel CUDA 13.5, plus ffmpeg.
+- CG flow: 1 local pool only std/.cg-local-pool, Dockerfile + pip decide exact files, pip checks pool, forwards missing file + URL to cg-fetch, cg-fetch only downloads. Do not copy cg-fetch into dia2.
 
-dia = Dia2.from_repo("nari-labs/Dia2-2B", device="cuda", dtype="bfloat16")
-config = GenerationConfig(
-    cfg_scale=2.0,
-    audio=SamplingConfig(temperature=0.8, top_k=50),
-    use_cuda_graph=True,
-)
-result = dia.generate("[S1] Hello Dia2!", config=config, output_wav="hello.wav", verbose=True)
-```
-Generation runs until the runtime config's `max_context_steps` (1500, 2 minutes)
-or until EOS is detected. `GenerationResult` includes audio tokens, waveform tensor,
-and word timestamps relative to Mimi’s ~12.5 Hz frame rate.
+## Verified
 
-## Hugging Face
+- Simple test: 278 KB, 24000 Hz, 142080 frames, 5.92 s, 200 OK.
+- en/1.txt test: 421 KB, 430124 bytes, 24000 Hz, 215040 frames, 8.96 s, 200 OK.
+- /health 200 OK, docker ps Up, docker logs no errors.
+- EN audio clear, male, 24kHz, user already heard Dia2 audio before.
 
-| Variant | Repo |
-| --- | --- |
-| Dia2-1B | [`nari-labs/Dia2-1B`](https://huggingface.co/nari-labs/Dia2-1B)
-| Dia2-2B | [`nari-labs/Dia2-2B`](https://huggingface.co/nari-labs/Dia2-2B)
+## Files
 
-## License & Attribution
+- std/server.py, std/Dockerfile, std/requirements.txt, std/scripts/dev.sh
+- std/NOTA.md, std/CHANGELOG.md
+- docs/NOTA-dia2.md, docs/CHANGELOG-dia2.md
+- test/example_prefix1.wav, test/example_prefix2.wav
 
-Licensed under [Apache 2.0](LICENSE). All third-party assets (Kyutai Mimi codec, etc.) retain their original licenses.
+## Owner Note
 
-## Disclaimer
-
-This project offers a high-fidelity speech generation model intended for research and educational use. The following uses are **strictly forbidden**:
-
-- **Identity Misuse**: Do not produce audio resembling real individuals without permission.
-- **Deceptive Content**: Do not use this model to generate misleading content (e.g. fake news)
-- **Illegal or Malicious Use**: Do not use this model for activities that are illegal or intended to cause harm.
-
-By using this model, you agree to uphold relevant legal standards and ethical responsibilities. We **are not responsible** for any misuse and firmly oppose any unethical usage of this technology.
-
-## Acknowledgements
-- We thank the [TPU Research Cloud](https://sites.research.google/trc/about/) program for providing compute for training.
-- Our work was heavily inspired by [KyutaiTTS](https://kyutai.org/next/tts) and [Sesame](https://www.sesame.com/research/crossing_the_uncanny_valley_of_voice)
-
----
-Questions? Join our [Discord](https://discord.gg/bJq6vjRRKv) or open an issue.
+- Owner code in folder dia2/, gradio_app.py, input.txt, pyproject.toml, uv.lock stays original owner code.
+- This README is STD version. Original owner README is backed up locally as README.md.bak.20261209-1700, not uploaded to GH.
+- License: Apache-2.0, owner Nari Labs. STD follows same license.
